@@ -1,7 +1,7 @@
 """SQL Quest - a pixel-art game that teaches SQL.   pip install -r requirements.txt && python app.py"""
 import json, os, sys
 from flask import Flask, jsonify, request, send_from_directory
-from engine import check, friendly, new_db, run, schema_of, steps_of
+from engine import check, friendly, new_db, run, schema_of, steps_of, stmts
 from levels import LEVELS, TASKS
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -33,9 +33,14 @@ def play_db(lv, cur=None, p=None):
         code = p.get(t["id"], {}).get("code")
         for sql in ([t["setup"]] if "setup" in t and (code or t["id"] == cur) else []) + ([code] if code else []):
             try:
-                run(c, sql)
+                parts = stmts(sql)
             except Exception:
-                pass                                  # a broken attempt just stops where it broke
+                continue
+            for st in parts:                          # one by one: a broken command is skipped, the good ones are still drawn
+                try:
+                    c.execute(st)
+                except Exception:
+                    pass
     return c
 
 

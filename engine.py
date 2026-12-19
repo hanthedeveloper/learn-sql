@@ -153,12 +153,23 @@ def _label(q):
             else "Database objects" if 'sqlite_master' in q else "Data / behaviour")
 
 
+def hints(code):
+    """Plain-language help for the most common beginner slips."""
+    out, c = [], re.sub(r'--[^\n]*', '', code)
+    m = re.search(r'(?i)\bCREATE\s+(?!TABLE\b|VIEW\b|INDEX\b|UNIQUE\b|TRIGGER\b|TEMP\b|TEMPORARY\b|DATABASE\b)(\w+)', c)
+    if m: out.append(f"Tip: after CREATE you must say WHAT you create. You wrote 'CREATE {m.group(1)}': did you forget the word TABLE? (CREATE TABLE name (...))")
+    if re.search(r',\s*\)', c): out.append("Tip: there is a comma right before a closing ). Remove the last comma of the list.")
+    if c.count('(') != c.count(')'): out.append(f"Tip: parentheses do not match ( = {c.count('(')}, ) = {c.count(')')}.")
+    if c.strip() and not c.strip().endswith(';') and len(split_statements(c)) > 1: out.append("Tip: separate commands with ; and end each one with ;")
+    return out
+
+
 def _check(t, code):
     u, s = new_db(t['prep']), new_db(t['prep'])
     try:
         ur = run(u, code)
     except Exception as e:
-        return dict(ok=False, msgs=["SQL error: " + friendly(e)])
+        return dict(ok=False, msgs=["SQL error: " + friendly(e)] + hints(code))
     sr = run(s, t['sol'])
     out = dict(cols=ur[0], rows=ur[1][:50]) if ur else {}
     msgs = []
@@ -177,6 +188,8 @@ def _check(t, code):
                 run(u, q); msgs.append("The database should have REJECTED this, but accepted it (missing rule?) -> " + q[:70])
             except Exception:
                 pass
+    if msgs and t.get('todo'):
+        msgs = ["The demo is not finished yet, and that is fine. What you built so far is drawn on the right; the checklist below shows what is still missing."]
     out.update(ok=not msgs, msgs=msgs or ["Correct ✔"])
     return out
 
