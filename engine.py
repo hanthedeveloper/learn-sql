@@ -159,6 +159,8 @@ def hints(code):
     m = re.search(r'(?i)\bCREATE\s+(?!TABLE\b|VIEW\b|INDEX\b|UNIQUE\b|TRIGGER\b|TEMP\b|TEMPORARY\b|DATABASE\b)(\w+)', c)
     if m: out.append(f"Tip: after CREATE you must say WHAT you create. You wrote 'CREATE {m.group(1)}': did you forget the word TABLE? (CREATE TABLE name (...))")
     if re.search(r',\s*\)', c): out.append("Tip: there is a comma right before a closing ). Remove the last comma of the list.")
+    if re.search(r'\)\s*\(', c) and re.search(r'(?i)\bVALUES\b', c):
+        out.append("Tip: in INSERT ... VALUES, rows must be separated by a comma: (1,'a'),(2,'b'). Check for a missing comma between ) and (.")
     if c.count('(') != c.count(')'): out.append(f"Tip: parentheses do not match ( = {c.count('(')}, ) = {c.count(')')}.")
     if c.strip() and not c.strip().endswith(';') and len(split_statements(c)) > 1: out.append("Tip: separate commands with ; and end each one with ;")
     return out
