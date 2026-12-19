@@ -1,0 +1,36 @@
+:root{--bg:#1b1035;--pn:#2a1b52;--pn2:#3a2870;--fg:#f4f0ff;--mut:#b7a8e6;--ac:#ffd23f;--ok:#6dff8a;--bad:#ff5c7a;--warn:#ffb347;--bl:#4cc9f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 31px,#ffffff0a 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,#ffffff0a 31px 32px);color:var(--fg);font:22px 'VT323','Courier New',monospace;display:flex;height:100vh;image-rendering:pixelated}
+.pf{font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.7}
+.px{background:var(--pn);box-shadow:0 -4px #000,0 4px #000,-4px 0 #000,4px 0 #000,inset 0 -4px #0005,inset 4px 4px #fff2}
+#side{width:224px;flex:none;overflow:auto;padding:12px;margin:12px 6px 12px 12px}
+#main{flex:1;min-width:0;overflow:auto;padding:18px 20px}
+#dbp{width:36%;min-width:340px;flex:none;overflow:auto;padding:12px;margin:12px 12px 12px 6px}
+.dbh{color:var(--ac);margin-bottom:10px}
+#dbbox{position:relative;user-select:none;-webkit-user-select:none}
+#dbbox svg{position:absolute;left:0;top:0;pointer-events:none}
+.tbl{position:absolute;background:#120a28;border:4px solid #000;box-shadow:0 0 0 3px var(--pn2);cursor:default}
+.tbl .th{font-family:'Press Start 2P';font-size:8px;line-height:1.5;padding:7px 6px;background:var(--bl);color:#000;word-break:break-all}
+.tbl .cl{display:flex;gap:6px;padding:1px 6px;font-size:18px;white-space:nowrap;overflow:hidden}
+.tbl .cl .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.tbl .cl .t{color:var(--mut);font-size:15px;flex:none}
+.tbl .k{color:var(--ac);width:22px;font-size:16px}.tbl .k.f{color:var(--bl)}
+.tbl .ft{font-size:16px;color:var(--mut);padding:2px 6px 4px;border-top:2px solid var(--pn2)}
+.lvtabs{display:flex;gap:6px;margin:12px 0 4px}
+.lvtabs button{flex:1;font-family:'Press Start 2P';font-size:9px;padding:8px 0;border:0;cursor:pointer;background:var(--pn2);color:var(--fg)}
+.lvtabs button.on{background:var(--ac);color:#000}.lvtabs button.d{color:var(--ok)}.lvtabs button.on.d{color:#064}
+.lvname{font-family:'Press Start 2P';font-size:8px;color:var(--bl);margin:8px 0;line-height:1.6}
+.tk{display:block;width:100%;text-align:left;border:0;background:none;color:var(--fg);padding:5px 4px;cursor:pointer;font:inherit;font-size:20px}
+.tk:hover{background:var(--pn2)}.tk.on{background:var(--ac);color:#000}.tk.d{color:var(--ok)}
+.b{font-family:'Press Start 2P',monospace;font-size:10px;padding:12px 14px;border:0;color:#000;background:var(--ac);cursor:pointer;margin:12px 10px 0 0;box-shadow:0 -4px #000,0 4px #000,-4px 0 #000,4px 0 #000,inset -4px -4px #0003}
+.b:active{transform:translateY(4px)}.b.g{background:var(--bl)}.b.r{background:#c9b6ff}.b.s{font-size:8px;padding:8px 8px;margin:10px 0 0}
+.box{padding:14px 16px;margin:20px 4px;white-space:pre-wrap}
+textarea{width:100%;height:190px;background:#050510;color:var(--ok);caret-color:var(--ac);font:22px 'VT323',monospace;border:0;padding:12px;box-shadow:0 -4px #000,0 4px #000,-4px 0 #000,4px 0 #000,0 0 0 8px var(--pn2);outline:0;margin:6px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+details{margin:12px 4px;color:var(--mut);white-space:pre-wrap}
+summary{cursor:pointer;font-family:'Press Start 2P';font-size:10px;color:var(--bl)}
+table{border-collapse:collapse;margin:12px 4px;background:#050510}td,th{border:2px solid var(--mut);padding:2px 10px}th{color:var(--ac)}
+.bar{height:20px;background:#000;border:4px solid #000;margin:8px 0;box-shadow:0 0 0 4px var(--pn2)}
+.fill{height:100%;width:0;background:repeating-linear-gradient(90deg,var(--ok) 0 8px,#3fd16a 8px 10px);transition:width .8s steps(10)}
+canvas{width:56px;height:56px;image-rendering:pixelated}.bob{animation:bob 1s steps(2) infinite}@keyframes bob{50%{transform:translateY(-6px)}}
+.cf{position:fixed;width:10px;height:10px;top:-12px;z-index:9;animation:fall 2.4s steps(18) forwards}@keyframes fall{to{transform:translateY(110vh) rotate(180deg)}}
+@media(max-width:1000px){body{flex-direction:column;height:auto}#side,#dbp{width:auto;min-width:0;max-height:40vh;margin:12px}#main{overflow:visible}}

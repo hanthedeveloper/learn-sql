@@ -1,0 +1,130 @@
+// SQL Quest front-end. Confetti rule: 'game' = only when EVERY task of EVERY level is done, 'level' = after each level.
+const CONFETTI_SCOPE = 'game';
+let L = [], P = {}, cur = null, lv = 0, lastSchema = null;
+const $ = s => document.querySelector(s);
+const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e };
+const J = (u, b) => fetch(u, b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : {}).then(r => r.json());
+const done = id => P[id] && P[id].done;
+const all = () => L.flatMap(l => l.tasks);
+const lvDone = l => L[l].tasks.every(t => done(t.id));
+const SP = ["...KKKKKK...", "..KBBBBBBK..", ".KBBBBBBBBK.", ".KSSSSSSSSK.", ".KSKSSSSKSK.", ".KSSSSSSSSK.", "..KSSRRSSK..", "...KKKKKK...", "..KBBBBBBK..", ".KBBYBBYBBK.", ".KBBBBBBBBK.", "..KK....KK.."],
+  COL = { K: '#000', S: '#ffcc99', B: '#4cc9f0', R: '#ff5c7a', Y: '#ffd23f' };
+const RANK = ['ROOKIE', 'INTERN', 'TABLE BUILDER', 'QUERY HUNTER', 'JOIN MASTER', 'DATABASE KING'];
+
+function confetti() {
+  const c = ['#ffd23f', '#6dff8a', '#4cc9f0', '#ff5c7a'];
+  for (let i = 0; i < 90; i++) {
+    const d = mk('div', null, 'cf'); d.style.left = Math.random() * 100 + 'vw'; d.style.background = c[i % 4];
+    d.style.animationDelay = Math.random() * .8 + 's'; document.body.append(d); setTimeout(() => d.remove(), 3600);
+  }
+}
+
+function side() {
+  const s = $('#side'); s.innerHTML = '';
+  const a = all(), n = a.filter(t => done(t.id)).length, nx = L[lv].tasks.find(t => !done(t.id));
+  const cv = mk('canvas', '', 'bob'); cv.width = 12; cv.height = 12; const x = cv.getContext('2d');
+  SP.forEach((r, y) => [...r].forEach((ch, i) => { if (ch != '.') { x.fillStyle = COL[ch]; x.fillRect(i, y, 1, 1) } }));
+  const hd = mk('div'); hd.style.cssText = 'display:flex;gap:10px;align-items:center';
+  const inf = mk('div'); inf.append(mk('div', 'SQL QUEST', 'pf'), mk('div', RANK[Math.min(5, Math.floor(n / a.length * 6))], 'pf ok'), mk('div', `XP ${n * 10} · ${n}/${a.length}`, 'mut'));
+  hd.append(cv, inf);
+  const bar = mk('div', '', 'bar'), f = mk('div', '', 'fill'); bar.append(f); setTimeout(() => f.style.width = (n / a.length * 100) + '%', 50);
+  const tabs = mk('div', '', 'lvtabs');
+  L.forEach((l, i) => { const b = mk('button', 'L' + (i + 1) + (lvDone(i) ? ' ★' : ''), (i == lv ? 'on ' : '') + (lvDone(i) ? 'd' : '')); b.title = l.name; b.onclick = () => openLevel(i); tabs.append(b) });
+  s.append(hd, bar, tabs, mk('div', L[lv].name.toUpperCase() + ' – ' + L[lv].tag, 'lvname'));
+  L[lv].tasks.forEach(t => {
+    const d = done(t.id), b = mk('button', (d ? '★ ' : nx && nx.id == t.id ? '▶ ' : '□ ') + t.id + ' ' + (d ? t.title : '???'), 'tk' + (cur == t.id ? ' on' : d ? ' d' : ''));
+    b.onclick = () => show(t.id); s.append(b);
+  });
+  const fb = mk('button', '🧪 SANDBOX', 'b g s'); fb.onclick = free; s.append(fb);
+  const rb = mk('button', '↺ RESET SAVE', 'b r s'); rb.onclick = async () => { if (confirm('Delete all progress?')) { await J('/api/reset', {}); P = {}; openLevel(0) } }; s.append(rb);
+}
+
+function openLevel(i) { lv = i; const t = L[i].tasks.find(t => !done(t.id)) || L[i].tasks[0]; show(t.id) }
+
+/* ---------- database diagram (fixed layout, not draggable) ---------- */
+async function refreshDB() { lastSchema = await J('/api/schema/' + lv); drawDB(lastSchema) }
+function drawDB(s) {
+  const box = $('#dbbox'); box.innerHTML = '';
+  if (!s || !s.tables.length) { box.append(mk('div', 'Empty. Solve a CREATE TABLE task and your tables appear here.', 'mut')); box.style.height = 'auto'; return }
+  const W = box.clientWidth, PAD = 38, ncol = W >= 400 ? 2 : 1, GAP = 48, cw = ncol == 2 ? Math.floor((W - 2 * PAD - GAP) / 2) : W - 2 * PAD;
+  const heights = Array(ncol).fill(0), pos = {};
+  s.tables.forEach(t => {
+    const el = mk('div', '', 'tbl'); el.style.width = cw + 'px'; el.append(mk('div', t.name, 'th'));
+    t.cols.forEach(c => {
+      const fk = t.fks.some(f => f.frm == c.name), r = mk('div', '', 'cl'); r.dataset.col = c.name;
+      r.append(mk('span', c.pk ? 'PK' : fk ? 'FK' : '', 'k' + (fk && !c.pk ? ' f' : '')), mk('span', c.name, 'n'), mk('span', (c.type || '').toLowerCase(), 't')); el.append(r);
+    });
+    el.append(mk('div', t.rows + ' row' + (t.rows == 1 ? '' : 's'), 'ft')); box.append(el);
+    const ci = heights.indexOf(Math.min(...heights)); el.style.left = (PAD + ci * (cw + GAP)) + 'px'; el.style.top = heights[ci] + 'px';
+    pos[t.name] = { el, ci, t }; heights[ci] += el.offsetHeight + 30;
+  });
+  const H = Math.max(...heights); box.style.height = H + 'px';
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = '<defs><marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 z" fill="#ffd23f"/></marker></defs>';
+  const anchor = (o, col) => { const r = o.el.querySelector(`[data-col="${col}"]`); return o.el.offsetTop + (r ? r.offsetTop + r.offsetHeight / 2 : 14) };
+  Object.values(pos).forEach(a => a.t.fks.forEach(f => {
+    const b = pos[f.table]; if (!b) return;
+    const bcol = f.to || (b.t.cols.find(c => c.pk) || b.t.cols[0]).name;
+    const ay = anchor(a, f.frm), by = anchor(b, bcol), aL = a.el.offsetLeft, aR = aL + cw, bL = b.el.offsetLeft, bR = bL + cw; let d;
+    if (a.ci < b.ci) d = `M${aR},${ay} C${aR + 24},${ay} ${bL - 24},${by} ${bL - 3},${by}`;
+    else if (a.ci > b.ci) d = `M${aL},${ay} C${aL - 24},${ay} ${bR + 24},${by} ${bR + 3},${by}`;
+    else if (a.ci == 0) d = `M${aL},${ay} C${aL - 30},${ay} ${bL - 30},${by} ${bL - 3},${by}`;
+    else d = `M${aR},${ay} C${aR + 30},${ay} ${bR + 30},${by} ${bR + 3},${by}`;
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#ffd23f'); p.setAttribute('stroke-width', '3'); p.setAttribute('marker-end', 'url(#ar)'); svg.append(p);
+  }));
+  box.append(svg);
+}
+window.addEventListener('resize', () => lastSchema && drawDB(lastSchema));
+
+function table(r, d) {
+  d.innerHTML = ''; if (!r.cols || !r.cols.length) return;
+  const t = mk('table'), h = mk('tr'); r.cols.forEach(c => h.append(mk('th', c))); t.append(h);
+  r.rows.forEach(x => { const tr = mk('tr'); x.forEach(v => tr.append(mk('td', v === null ? 'NULL' : v))); t.append(tr) }); d.append(t);
+}
+
+function show(id) {
+  const li = L.findIndex(l => l.tasks.some(t => t.id == id)); lv = li; cur = id; side(); refreshDB();
+  const l = L[li], t = l.tasks.find(t => t.id == id), m = $('#main'); m.innerHTML = '';
+  const h2 = mk('h2', 'TASK ' + id + (done(id) ? ' — ' + t.title : ' — ???'), 'pf'); h2.style.color = 'var(--ac)';
+  const st = mk('details'); st.append(mk('summary', '🎬 LEVEL STORY'), mk('p', l.story));
+  const dt = mk('details'); dt.append(mk('summary', '📖 CHEAT SHEET'), mk('p', l.note));
+  const q = mk('div', '', 'box px'); q.append(mk('div', '📜 TASK', 'pf'), mk('p', t.story));
+  const ta = mk('textarea'); ta.spellcheck = false; ta.placeholder = '-- write your code here (Ctrl+Enter = run)'; ta.value = (P[id] && P[id].code) || '';
+  const out = mk('div'), tb = mk('div'), hint = mk('div', '💡 ' + (t.h || 'Re-read the task, name the tables you need, and build the command piece by piece.'), 'box px'); hint.style.display = 'none';
+  const run = mk('button', '▶ RUN', 'b');
+  run.onclick = async () => {
+    const r = await J('/api/check', { id, code: ta.value }), was = done(id), wasAll = all().every(t => done(t.id)), wasLv = lvDone(li);
+    P = await J('/api/progress'); out.innerHTML = ''; const bx = mk('div', '', 'box px');
+    if (r.ok) { bx.append(mk('div', '★ TASK COMPLETE! ' + (was ? '' : '+10 XP'), 'pf ok')); h2.textContent = 'TASK ' + id + ' — ' + t.title }
+    else bx.append(mk('div', '✖ NOT YET — WHY?', 'pf bad'));
+    r.msgs.forEach(x => bx.append(mk('div', '• ' + x, r.ok ? 'ok' : 'bad')));
+    if (r.ok) {
+      const next = L[li].tasks.find(t => !done(t.id)) || L.flatMap(l => l.tasks).find(t => !done(t.id));
+      if (next) { const nb = mk('button', 'NEXT TASK ▶', 'b g'); nb.onclick = () => show(next.id); bx.append(nb) }
+      if (!wasLv && lvDone(li)) bx.append(mk('div', '🏁 LEVEL ' + (li + 1) + ' CLEARED: ' + l.name, 'pf warn'));
+      const allNow = all().every(t => done(t.id));
+      if ((CONFETTI_SCOPE == 'game' && allNow && !wasAll) || (CONFETTI_SCOPE == 'level' && !wasLv && lvDone(li))) { confetti(); bx.append(mk('div', '🏆 YOU FINISHED SQL QUEST!', 'pf ok')) }
+    }
+    out.append(bx);
+    if (r.steps && r.steps.length) { const b2 = mk('div', '', 'box px'); b2.append(mk('div', '🔍 WHAT DOES YOUR CODE DO?', 'pf')); r.steps.forEach(x => b2.append(mk('div', x[0] + ' ' + x[1], x[0] == '✔' ? 'ok' : x[0] == '⚠' ? 'warn' : x[0] == '✖' ? 'bad' : 'mut'))); out.append(b2) }
+    table(r, tb); side(); refreshDB();
+  };
+  const hb = mk('button', '💡 HINT', 'b g'); hb.onclick = () => hint.style.display = 'block';
+  const sol = mk('pre'); sol.style.cssText = 'display:none;color:var(--ac);white-space:pre-wrap';
+  const sb = mk('button', '👀 SOLUTION', 'b r'); sb.onclick = async () => { if (!confirm('Try on your own first! Show it anyway?')) return; sol.textContent = (await J('/api/solution/' + id)).sol; sol.style.display = 'block' };
+  ta.onkeydown = e => { if (e.key == 'Enter' && e.ctrlKey) run.click(); if (e.key == 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  ') } };
+  m.append(h2, st, dt, q, ta, run, hb, sb, hint, out, tb, sol);
+}
+
+function free() {
+  cur = null; side(); refreshDB();
+  const m = $('#main'); m.innerHTML = '';
+  const h = mk('h2', '🧪 SANDBOX – ' + L[lv].name, 'pf'); h.style.color = 'var(--ac)';
+  m.append(h, mk('p', 'A finished copy of this level\'s database, with data. Experiment freely; changes stay until you reset.', 'mut'));
+  const ta = mk('textarea'); ta.value = 'SELECT * FROM sqlite_master;'; ta.spellcheck = false; const out = mk('div'), tb = mk('div');
+  const go = async reset => { const r = await J('/api/free', { code: ta.value, reset, level: lv }); out.innerHTML = ''; r.msgs.forEach(x => out.append(mk('div', '• ' + x, r.ok ? 'ok' : 'bad'))); table(r, tb) };
+  const b = mk('button', '▶ RUN', 'b'); b.onclick = () => go(false); const r = mk('button', '↺ RESET', 'b g'); r.onclick = () => go(true);
+  ta.onkeydown = e => { if (e.key == 'Enter' && e.ctrlKey) b.click() }; m.append(ta, b, r, out, tb);
+}
+
+(async () => { L = await J('/api/levels'); P = await J('/api/progress'); const n = all().find(t => !done(t.id)) || all()[0]; show(n.id) })();
