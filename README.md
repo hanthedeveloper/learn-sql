@@ -4,8 +4,11 @@ A pixel-art game that teaches you SQL by making you **build a real database, one
 You type SQL, the game runs it, tells you *why* it is wrong (or right), and draws your database live on the right side of the screen.
 
 ## Features
-- **3 levels, 3 different stories** (34 tasks)
+- **3 levels, 3 different stories** (37 tasks)
 - **Live database diagram**: tables appear when you `CREATE` them, columns appear when you `ALTER` them, foreign keys are drawn as arrows. The layout is fixed (not draggable).
+- **Rows are drawn too**: INSERT adds rows to the diagram, UPDATE changes them, DELETE removes them
+- **Live preview**: press `Ctrl+Enter` any time, even on an unfinished task, and the right panel shows what your code built so far (you can also INSERT random rows to experiment)
+- **A FINAL DEMO at the end of every level** with its own empty database that summarises the level
 - **"What does my code do?"** breakdown after every run, plus hints and solutions
 - **Sandbox** with a finished copy of each level's database
 - Progress is saved locally; confetti when you finish **every** task 🎉
@@ -18,7 +21,7 @@ You type SQL, the game runs it, tells you *why* it is wrong (or right), and draw
 | 2 | **Atlas High** - students, courses and grades | The fundamentals behind "I know SQL": constraints (UNIQUE, CHECK, DEFAULT), foreign keys, filters, HAVING, LEFT JOIN, CASE |
 | 3 | **Neon Noodles** - a ramen delivery startup | Tools that make you fast: upsert, CTE, window functions, views, indexes, triggers |
 
-Every level starts from an empty database, so you always build the tables yourself first.
+Each level ends with a mini-game (**FINAL DEMO**: Pet Shop, Rooftop Library, Arcade Leaderboard) on a fresh, empty database. Every level starts from an empty database, so you always build the tables yourself first.
 
 ## Quick start
 ```bash
@@ -35,7 +38,7 @@ Check that every task is solvable: `python app.py --test`
 1. Pick a level (L1 / L2 / L3) in the left panel, read the task, write SQL, press **RUN** (or `Ctrl+Enter`).
 2. Not solved? Read the red messages and the code breakdown. Still stuck? 💡 HINT, then 👀 SOLUTION.
 3. Solved tasks reveal their name and update your database on the right.
-4. Finish all 34 tasks for the confetti.
+4. Finish all 37 tasks for the confetti.
 
 Your save file is `progress.json` (ignored by git). Use **RESET SAVE** in the sidebar to start over.
 

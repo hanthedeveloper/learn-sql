@@ -7,6 +7,11 @@
 - Confetti only when ALL tasks are done (`CONFETTI_SCOPE` in `static/game.js`; `'level'` = after each level).
 - Added: trigger-aware statement splitter, UNIQUE/CHECK/DEFAULT rule checks, sandbox per level, reset save.
 
+## v2
+- Diagram shows table rows (max 8 per table); single full-width column, smaller margins.
+- Live preview: the diagram replays the latest saved code of EVERY task of the level (solved or not), so Ctrl+Enter always updates it. Random INSERTs in any editor show up.
+- FINAL DEMO per level (ids 1.B, 2.B, 3.B): own empty database, own `todo` checklist. 37 tasks in total.
+
 ## Level contents (database after the level)
 **Level 1 - Atlas Payroll (11 tasks)**: tbl_Departments(Dept_ID PK, Dept_Name, Dept_Phone); tbl_Employees(Empl_ID PK, FName, LName, Wage, Dept_ID FK, Is_Empl_Active, + City, Email via ALTER). 3 departments, 3 employees (4 hired, 1 deleted). View vw_EmployeeList.
 

@@ -32,7 +32,7 @@ function side() {
   L.forEach((l, i) => { const b = mk('button', 'L' + (i + 1) + (lvDone(i) ? ' ★' : ''), (i == lv ? 'on ' : '') + (lvDone(i) ? 'd' : '')); b.title = l.name; b.onclick = () => openLevel(i); tabs.append(b) });
   s.append(hd, bar, tabs, mk('div', L[lv].name.toUpperCase() + ' – ' + L[lv].tag, 'lvname'));
   L[lv].tasks.forEach(t => {
-    const d = done(t.id), b = mk('button', (d ? '★ ' : nx && nx.id == t.id ? '▶ ' : '□ ') + t.id + ' ' + (d ? t.title : '???'), 'tk' + (cur == t.id ? ' on' : d ? ' d' : ''));
+    const d = done(t.id), b = mk('button', (d ? '★ ' : nx && nx.id == t.id ? '▶ ' : t.boss ? '🎮 ' : '□ ') + t.id + ' ' + (d || t.boss ? t.title : '???'), 'tk' + (cur == t.id ? ' on' : d ? ' d' : ''));
     b.onclick = () => show(t.id); s.append(b);
   });
   const fb = mk('button', '🧪 SANDBOX', 'b g s'); fb.onclick = free; s.append(fb);
@@ -42,34 +42,35 @@ function side() {
 function openLevel(i) { lv = i; const t = L[i].tasks.find(t => !done(t.id)) || L[i].tasks[0]; show(t.id) }
 
 /* ---------- database diagram (fixed layout, not draggable) ---------- */
-async function refreshDB() { lastSchema = await J('/api/schema/' + lv); drawDB(lastSchema) }
+async function refreshDB() { lastSchema = await J('/api/schema/' + lv + (cur ? '?cur=' + cur : '')); drawDB(lastSchema) }
 function drawDB(s) {
   const box = $('#dbbox'); box.innerHTML = '';
-  if (!s || !s.tables.length) { box.append(mk('div', 'Empty. Solve a CREATE TABLE task and your tables appear here.', 'mut')); box.style.height = 'auto'; return }
-  const W = box.clientWidth, PAD = 38, ncol = W >= 400 ? 2 : 1, GAP = 48, cw = ncol == 2 ? Math.floor((W - 2 * PAD - GAP) / 2) : W - 2 * PAD;
-  const heights = Array(ncol).fill(0), pos = {};
+  const isDemo = cur && all().find(t => t.id == cur && t.boss);
+  $('#dbtitle').textContent = isDemo ? 'DEMO DATABASE (fresh & empty at start)' : 'YOUR DATABASE';
+  if (!s || !s.tables.length) { box.append(mk('div', isDemo ? 'Clean slate! Write some SQL and press Ctrl+Enter to see it appear.' : 'Empty. Write a CREATE TABLE and press Ctrl+Enter: your table appears here even before the task is finished.', 'mut')); box.style.height = 'auto'; return }
+  const W = box.clientWidth, PADL = 24, PADR = 2, cw = W - PADL - PADR; let y = 0; const pos = {};
   s.tables.forEach(t => {
-    const el = mk('div', '', 'tbl'); el.style.width = cw + 'px'; el.append(mk('div', t.name, 'th'));
+    const el = mk('div', '', 'tbl'); el.style.width = cw + 'px'; el.style.left = PADL + 'px'; el.style.top = y + 'px'; el.append(mk('div', t.name, 'th'));
     t.cols.forEach(c => {
       const fk = t.fks.some(f => f.frm == c.name), r = mk('div', '', 'cl'); r.dataset.col = c.name;
       r.append(mk('span', c.pk ? 'PK' : fk ? 'FK' : '', 'k' + (fk && !c.pk ? ' f' : '')), mk('span', c.name, 'n'), mk('span', (c.type || '').toLowerCase(), 't')); el.append(r);
     });
-    el.append(mk('div', t.rows + ' row' + (t.rows == 1 ? '' : 's'), 'ft')); box.append(el);
-    const ci = heights.indexOf(Math.min(...heights)); el.style.left = (PAD + ci * (cw + GAP)) + 'px'; el.style.top = heights[ci] + 'px';
-    pos[t.name] = { el, ci, t }; heights[ci] += el.offsetHeight + 30;
+    if (t.data && t.data.length) {   // the rows, so INSERT / UPDATE / DELETE are visible
+      const wrap = mk('div', '', 'dg'), g = mk('table'), hr = mk('tr'); t.cols.forEach(c => hr.append(mk('th', c.name))); g.append(hr);
+      t.data.forEach(row => { const tr = mk('tr'); row.forEach(v => { const td = mk('td', v === null ? 'NULL' : v); if (v === null) td.className = 'nl'; tr.append(td) }); g.append(tr) });
+      wrap.append(g); el.append(wrap);
+    }
+    el.append(mk('div', t.rows + ' row' + (t.rows == 1 ? '' : 's') + (t.rows > t.data.length ? ' (showing ' + t.data.length + ')' : ''), 'ft')); box.append(el);
+    pos[t.name] = { el, t }; y += el.offsetHeight + 22;
   });
-  const H = Math.max(...heights); box.style.height = H + 'px';
+  const H = y; box.style.height = H + 'px';
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = '<defs><marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 z" fill="#ffd23f"/></marker></defs>';
   const anchor = (o, col) => { const r = o.el.querySelector(`[data-col="${col}"]`); return o.el.offsetTop + (r ? r.offsetTop + r.offsetHeight / 2 : 14) };
   Object.values(pos).forEach(a => a.t.fks.forEach(f => {
     const b = pos[f.table]; if (!b) return;
-    const bcol = f.to || (b.t.cols.find(c => c.pk) || b.t.cols[0]).name;
-    const ay = anchor(a, f.frm), by = anchor(b, bcol), aL = a.el.offsetLeft, aR = aL + cw, bL = b.el.offsetLeft, bR = bL + cw; let d;
-    if (a.ci < b.ci) d = `M${aR},${ay} C${aR + 24},${ay} ${bL - 24},${by} ${bL - 3},${by}`;
-    else if (a.ci > b.ci) d = `M${aL},${ay} C${aL - 24},${ay} ${bR + 24},${by} ${bR + 3},${by}`;
-    else if (a.ci == 0) d = `M${aL},${ay} C${aL - 30},${ay} ${bL - 30},${by} ${bL - 3},${by}`;
-    else d = `M${aR},${ay} C${aR + 30},${ay} ${bR + 30},${by} ${bR + 3},${by}`;
+    const bcol = f.to || (b.t.cols.find(c => c.pk) || b.t.cols[0]).name, ay = anchor(a, f.frm), by = anchor(b, bcol), L = PADL, bulge = 20;
+    const d = `M${L},${ay} C${L - bulge},${ay} ${L - bulge},${by} ${L - 3},${by}`;
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#ffd23f'); p.setAttribute('stroke-width', '3'); p.setAttribute('marker-end', 'url(#ar)'); svg.append(p);
   }));
   box.append(svg);
@@ -85,10 +86,10 @@ function table(r, d) {
 function show(id) {
   const li = L.findIndex(l => l.tasks.some(t => t.id == id)); lv = li; cur = id; side(); refreshDB();
   const l = L[li], t = l.tasks.find(t => t.id == id), m = $('#main'); m.innerHTML = '';
-  const h2 = mk('h2', 'TASK ' + id + (done(id) ? ' — ' + t.title : ' — ???'), 'pf'); h2.style.color = 'var(--ac)';
+  const h2 = mk('h2', 'TASK ' + id + (done(id) || t.boss ? ' — ' + t.title : ' — ???'), 'pf'); h2.style.color = 'var(--ac)';
   const st = mk('details'); st.append(mk('summary', '🎬 LEVEL STORY'), mk('p', l.story));
   const dt = mk('details'); dt.append(mk('summary', '📖 CHEAT SHEET'), mk('p', l.note));
-  const q = mk('div', '', 'box px'); q.append(mk('div', '📜 TASK', 'pf'), mk('p', t.story));
+  const q = mk('div', '', 'box px'); q.append(mk('div', t.boss ? '🎮 FINAL DEMO' : '📜 TASK', 'pf'), mk('p', t.story));
   const ta = mk('textarea'); ta.spellcheck = false; ta.placeholder = '-- write your code here (Ctrl+Enter = run)'; ta.value = (P[id] && P[id].code) || '';
   const out = mk('div'), tb = mk('div'), hint = mk('div', '💡 ' + (t.h || 'Re-read the task, name the tables you need, and build the command piece by piece.'), 'box px'); hint.style.display = 'none';
   const run = mk('button', '▶ RUN', 'b');

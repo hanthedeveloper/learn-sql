@@ -5,7 +5,7 @@ body{margin:0;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 
 .px{background:var(--pn);box-shadow:0 -4px #000,0 4px #000,-4px 0 #000,4px 0 #000,inset 0 -4px #0005,inset 4px 4px #fff2}
 #side{width:224px;flex:none;overflow:auto;padding:12px;margin:12px 6px 12px 12px}
 #main{flex:1;min-width:0;overflow:auto;padding:18px 20px}
-#dbp{width:36%;min-width:340px;flex:none;overflow:auto;padding:12px;margin:12px 12px 12px 6px}
+#dbp{width:40%;min-width:360px;flex:none;overflow:auto;padding:10px 8px 10px 10px;margin:12px 12px 12px 6px}
 .dbh{color:var(--ac);margin-bottom:10px}
 #dbbox{position:relative;user-select:none;-webkit-user-select:none}
 #dbbox svg{position:absolute;left:0;top:0;pointer-events:none}
@@ -34,3 +34,6 @@ table{border-collapse:collapse;margin:12px 4px;background:#050510}td,th{border:2
 canvas{width:56px;height:56px;image-rendering:pixelated}.bob{animation:bob 1s steps(2) infinite}@keyframes bob{50%{transform:translateY(-6px)}}
 .cf{position:fixed;width:10px;height:10px;top:-12px;z-index:9;animation:fall 2.4s steps(18) forwards}@keyframes fall{to{transform:translateY(110vh) rotate(180deg)}}
 @media(max-width:1000px){body{flex-direction:column;height:auto}#side,#dbp{width:auto;min-width:0;max-height:40vh;margin:12px}#main{overflow:visible}}
+.dg{overflow-x:auto;border-top:2px solid var(--pn2)}.dg table{margin:0;width:100%;background:none}
+.dg th,.dg td{border:0;border-bottom:1px solid #ffffff14;padding:1px 8px 1px 6px;font-size:17px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.dg th{color:var(--bl);font-size:15px}.dg td.nl{color:#7d6fa8;font-style:italic}

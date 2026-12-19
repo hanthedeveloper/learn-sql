@@ -1,8 +1,11 @@
 from .level1 import LEVEL as L1
 from .level2 import LEVEL as L2
 from .level3 import LEVEL as L3
+from .bosses import BOSSES
 
 LEVELS = [L1, L2, L3]
+for _l, _b in zip(LEVELS, BOSSES):
+    _l['tasks'].append(_b)      # the FINAL DEMO is always the last task of a level
 TASKS = {}
 
 
@@ -12,8 +15,8 @@ def _build():
     for L in LEVELS:
         state = ''
         for t in L['tasks']:
-            t['prep'] = state + ' ' + t.get('setup', '')
-            if t['kind'] == 'change' and 'setup' not in t:
+            t['prep'] = '' if t.get('boss') else state + ' ' + t.get('setup', '')
+            if t['kind'] == 'change' and 'setup' not in t and not t.get('boss'):
                 state += ' ' + t['sol']
             TASKS[t['id']] = t
         L['ids'] = [t['id'] for t in L['tasks']]

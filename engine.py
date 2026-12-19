@@ -96,7 +96,8 @@ def schema_of(c):
         cols = [dict(name=r[1], type=r[2], nn=bool(r[3]), pk=bool(r[5])) for r in c.execute(f"PRAGMA table_info('{n}')")]
         fks = [dict(frm=r[3], table=r[2], to=r[4]) for r in c.execute(f"PRAGMA foreign_key_list('{n}')")]
         rows = c.execute(f'SELECT COUNT(*) FROM "{n}"').fetchone()[0]
-        tabs.append(dict(name=n, cols=cols, fks=fks, rows=rows))
+        data = [list(r) for r in c.execute(f'SELECT * FROM "{n}" LIMIT 8')]
+        tabs.append(dict(name=n, cols=cols, fks=fks, rows=rows, data=data))
     return dict(tables=tabs)
 
 
@@ -263,12 +264,15 @@ def _plan(sol):
 
 
 def explain(t, code):
+    if t.get('todo'):
+        return [["✔" if _has(code, rx) else "✖", l] for l, rx in t['todo']]
     if not code.strip():
         return [["ℹ️", "You have not written any code yet. First say the task in your own words, then turn it into SQL."]]
     return [list(f(code)) for _, f in _plan(t['sol'])]
 
 
 def steps_of(t):
+    if t.get('todo'): return [l for l, _ in t['todo']]
     return [l for l, _ in _plan(t['sol'])]
 
 

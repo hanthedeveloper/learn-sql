@@ -21,15 +21,30 @@ def save(p):
     json.dump(p, open(PROG, "w", encoding="utf-8"), ensure_ascii=False)
 
 
-def level_db(lv, only_done=True, p=None):
-    """Rebuild the player's database of one level by replaying the code of tasks they solved."""
-    p, c = p if p is not None else progress(), new_db()
-    for t in LEVELS[lv]["tasks"]:
-        if t["kind"] == "change" and "setup" not in t and (not only_done or p.get(t["id"], {}).get("done")):
+def play_db(lv, cur=None, p=None):
+    """The database drawn on the right. Replays the LATEST code saved for each task of the level, in order,
+    so unfinished attempts show up too (Ctrl+Enter = 'what have I built so far?').
+    A FINAL DEMO has its own empty database and only replays its own code."""
+    p = p if p is not None else progress()
+    c = new_db()
+    tasks = LEVELS[lv]["tasks"]
+    tasks = [TASKS[cur]] if cur in TASKS and TASKS[cur].get("boss") else [t for t in tasks if not t.get("boss")]
+    for t in tasks:
+        code = p.get(t["id"], {}).get("code")
+        for sql in ([t["setup"]] if "setup" in t and (code or t["id"] == cur) else []) + ([code] if code else []):
             try:
-                run(c, p.get(t["id"], {}).get("code") or t["sol"])
+                run(c, sql)
             except Exception:
-                pass
+                pass                                  # a broken attempt just stops where it broke
+    return c
+
+
+def solved_db(lv):
+    """Finished copy of a level's main database (used by the sandbox)."""
+    c = new_db()
+    for t in LEVELS[lv]["tasks"]:
+        if t["kind"] == "change" and "setup" not in t and not t.get("boss"):
+            run(c, t["sol"])
     return c
 
 
@@ -40,9 +55,9 @@ def index():
 
 @app.get("/api/levels")
 def api_levels():
-    keys = ("id", "title", "story", "h", "kind")
+    keys = ("id", "title", "story", "h", "kind", "boss")
     return jsonify([dict(name=l["name"], tag=l["tag"], story=l["story"], note=l["note"],
-                         tasks=[{k: t[k] for k in keys} for t in l["tasks"]]) for l in LEVELS])
+                         tasks=[{k: t.get(k) for k in keys} for t in l["tasks"]]) for l in LEVELS])
 
 
 @app.get("/api/progress")
@@ -66,14 +81,14 @@ def api_solution(id):
 
 @app.get("/api/schema/<int:lv>")
 def api_schema(lv):
-    return jsonify(schema_of(level_db(lv)))
+    return jsonify(schema_of(play_db(lv, request.args.get("cur"))))
 
 
 @app.post("/api/free")
 def api_free():
     d, lv = request.json, int(request.json.get("level", 0))
     if lv not in SANDBOX or d.get("reset"):
-        SANDBOX[lv] = level_db(lv, only_done=False)      # sandbox = the finished level, with its data
+        SANDBOX[lv] = solved_db(lv)                       # sandbox = the finished level, with its data
     if d.get("reset"):
         return jsonify(ok=True, msgs=["Sandbox reset."], cols=[], rows=[])
     try:
@@ -97,9 +112,18 @@ def self_test():
         if check(t, "SELECT 1;")["ok"] or not steps_of(t):
             bad.append(i + "(accepts wrong answer)")
     for lv in range(len(LEVELS)):
-        full = {t["id"]: dict(done=True, code=t["sol"]) for t in LEVELS[lv]["tasks"]}
-        s = schema_of(level_db(lv, p=full))
+        main = {t["id"]: dict(done=True, code=t["sol"]) for t in LEVELS[lv]["tasks"]}
+        s = schema_of(play_db(lv, p=main))
         print(f"level {lv+1}:", {x['name']: (len(x['cols']), x['rows']) for x in s['tables']})
+        boss = LEVELS[lv]["tasks"][-1]["id"]
+        sb = schema_of(play_db(lv, boss, main))
+        print(f"  demo {boss}:", {x['name']: x['rows'] for x in sb['tables']})
+    # live preview: an unfinished attempt must already be drawn, a random INSERT must show up
+    part = {"1.1": dict(code="CREATE TABLE tbl_Departments (Dept_ID INTEGER PRIMARY KEY);", done=False),
+            "1.9": dict(code="INSERT INTO tbl_Departments (Dept_ID) VALUES (7);", done=False)}
+    s = schema_of(play_db(0, "1.1", part))["tables"][0]
+    if (s["name"], s["rows"], len(s["cols"])) != ("tbl_Departments", 1, 1):
+        bad.append("live preview")
     print("Broken tasks:", bad or "none")
     return not bad
 
