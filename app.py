@@ -1,7 +1,7 @@
 """SQL Quest - a pixel-art game that teaches SQL.   pip install -r requirements.txt && python app.py"""
 import json, os, re, sys
 from flask import Flask, jsonify, request, send_from_directory
-from engine import check, friendly, new_db, run, schema_of, steps_of, stmts
+from engine import check, friendly, lenient_exec, new_db, run, schema_of, steps_of, stmts
 from levels import LEVELS, TASKS
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -19,45 +19,6 @@ def progress():
 
 def save(p):
     json.dump(p, open(PROG, "w", encoding="utf-8"), ensure_ascii=False)
-
-
-def _tuples(body):
-    """Split '(1,'a') (2,'b'),(3,'c')' into single row tuples, even when a comma is missing."""
-    out, depth, q, start = [], 0, False, 0
-    for i, ch in enumerate(body):
-        if ch == "'":
-            q = not q
-        elif not q:
-            if ch == '(':
-                if depth == 0: start = i
-                depth += 1
-            elif ch == ')' and depth:
-                depth -= 1
-                if depth == 0: out.append(body[start:i + 1])
-    return out
-
-
-def lenient_exec(c, st):
-    """Draw everything that is correct and skip only what is wrong (errors are reported below the editor anyway)."""
-    try:
-        c.execute(st)
-        return
-    except Exception:
-        pass
-    m = re.match(r'(?is)(INSERT\s+INTO\s+.+?\bVALUES)\s*(.*?);?\s*$', st)
-    if m:                                             # insert the good rows one by one
-        for tup in _tuples(m.group(2)):
-            try:
-                c.execute(m.group(1) + ' ' + tup)
-            except Exception:
-                pass
-        return
-    fixed = re.sub(r',\s*\)', ')', st)               # e.g. a trailing comma in CREATE TABLE
-    if fixed != st:
-        try:
-            c.execute(fixed)
-        except Exception:
-            pass
 
 
 def play_db(lv, cur=None, p=None):

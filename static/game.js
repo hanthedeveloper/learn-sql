@@ -99,6 +99,7 @@ function show(id) {
     if (r.ok) { bx.append(mk('div', '★ TASK COMPLETE! ' + (was ? '' : '+10 XP'), 'pf ok')); h2.textContent = 'TASK ' + id + ' — ' + t.title }
     else bx.append(mk('div', '✖ NOT YET — WHY?', 'pf bad'));
     r.msgs.forEach(x => bx.append(mk('div', '• ' + x, r.ok ? 'ok' : 'bad')));
+    (r.warns || []).forEach(x => bx.append(mk('div', '⚠ ' + x, 'warn')));
     if (r.ok) {
       const next = L[li].tasks.find(t => !done(t.id)) || L.flatMap(l => l.tasks).find(t => !done(t.id));
       if (next) { const nb = mk('button', 'NEXT TASK ▶', 'b g'); nb.onclick = () => show(next.id); bx.append(nb) }

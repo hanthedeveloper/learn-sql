@@ -101,6 +101,117 @@ def schema_of(c):
     return dict(tables=tabs)
 
 
+# ---------- lenient replay (used for the drawing on the right and for the FINAL DEMO checks) ----------
+def _tuples(body):
+    """Split '(1,'a') (2,'b'),(3,'c')' into single row tuples, even when a comma is missing."""
+    out, depth, q, start = [], 0, False, 0
+    for i, ch in enumerate(body):
+        if ch == "'":
+            q = not q
+        elif not q:
+            if ch == '(':
+                if depth == 0: start = i
+                depth += 1
+            elif ch == ')' and depth:
+                depth -= 1
+                if depth == 0: out.append(body[start:i + 1])
+    return out
+
+
+def lenient_exec(c, st):
+    """Run ONE command and never raise. Everything that works is applied, only the broken part is skipped.
+    Returns a list of plain-language problems ([] = no problem)."""
+    try:
+        c.execute(st)
+        return []
+    except Exception as e:
+        err = friendly(e)
+    if re.match(r'(?is)\s*DROP\s+TABLE\b', st):       # a DROP must really happen, even if another table points to it
+        try:
+            c.execute("PRAGMA foreign_keys=OFF")
+            c.execute(st)
+            return ["A table was dropped although another table still has a FOREIGN KEY to it. "
+                    "SQL Server would refuse this; here it is allowed so you can see the result."]
+        except Exception:
+            return [err]
+        finally:
+            c.execute("PRAGMA foreign_keys=ON")
+    m = re.match(r'(?is)(INSERT\s+INTO\s+.+?\bVALUES)\s*(.*?);?\s*$', st)
+    if m:                                                # insert the good rows one by one
+        bad = []
+        for tup in _tuples(m.group(2)):
+            try:
+                c.execute(m.group(1) + ' ' + tup)
+            except Exception as e2:
+                bad.append(friendly(e2))
+        return [f"{len(bad)} row(s) were not inserted: {bad[0]}"] if bad else [err]
+    fixed = re.sub(r',\s*\)', ')', st)                   # e.g. a trailing comma in CREATE TABLE
+    if fixed != st:
+        try:
+            c.execute(fixed)
+        except Exception:
+            pass
+    return [err]
+
+
+def replay(code, c=None, on_step=None):
+    """Run every command of `code` one by one in database `c` (fresh one if None).
+    Returns (db, problems). `on_step(db, number, command)` is called after each command."""
+    c = c or new_db()
+    problems = []
+    try:
+        parts = stmts(code)
+    except Exception as e:
+        return c, ["Could not read your code: " + str(e)]
+    for i, st in enumerate(parts, 1):
+        problems += [f"Command {i} ({_short(st)}): {m}" for m in lenient_exec(c, st)]
+        if on_step: on_step(c, i, st)
+    return c, problems
+
+
+def _short(st, n=40):
+    st = re.sub(r'\s+', ' ', st).strip()
+    return st[:n] + ('…' if len(st) > n else '')
+
+
+def _safe(fn, c, memo):
+    try:
+        return fn(c, memo)
+    except Exception as e:
+        return ('✖', 'could not be checked (' + str(e)[:60] + ')')
+
+
+def _boss_check(t, code):
+    """FINAL DEMO: the checklist is judged on the RESULTING DATABASE, not on the text of the code.
+    Extra tables / columns / rows are fine. If a later command breaks something that was done, it turns red again."""
+    checks, memo, good, broke = t['checks'], {}, set(), {}
+
+    def step(c, i, st):
+        if t.get('trace'):
+            try: t['trace'](c, memo, st)
+            except Exception: pass
+        for k, (_, fn) in enumerate(checks):
+            if _safe(fn, c, memo)[0] == '✔':
+                good.add(k); broke.pop(k, None)
+            elif k in good:
+                good.discard(k); broke[k] = (i, st)
+
+    c, problems = replay(code, on_step=step)
+    steps = []
+    for lab, fn in checks:
+        sym, msg = _safe(fn, c, memo)
+        steps.append([sym, lab if sym == '✔' or not msg else f"{lab} — {msg}"])
+    ok = all(x[0] == '✔' for x in steps)
+    warns = problems[:6] + (['… and %d more problem(s).' % (len(problems) - 6)] if len(problems) > 6 else [])
+    for k, (i, st) in sorted(broke.items()):
+        warns.append(f"'{checks[k][0]}' was done, but command {i} ({_short(st)}) broke it again.")
+    if problems:
+        warns += hints(code)
+    return dict(ok=ok, steps=steps, warns=warns,
+                msgs=["Correct ✔"] if ok else ["The demo is not finished yet, and that is fine. What you built so far is drawn on the right; "
+                                               "the checklist below shows what is still missing."])
+
+
 # ---------- comparing results ----------
 def _norm(rows):
     return [[round(float(v), 2) if isinstance(v, (int, float)) else v for v in r] for r in rows]
@@ -190,8 +301,6 @@ def _check(t, code):
                 run(u, q); msgs.append("The database should have REJECTED this, but accepted it (missing rule?) -> " + q[:70])
             except Exception:
                 pass
-    if msgs and t.get('todo'):
-        msgs = ["The demo is not finished yet, and that is fine. What you built so far is drawn on the right; the checklist below shows what is still missing."]
     out.update(ok=not msgs, msgs=msgs or ["Correct ✔"])
     return out
 
@@ -279,19 +388,19 @@ def _plan(sol):
 
 
 def explain(t, code):
-    if t.get('todo'):
-        return [["✔" if _has(code, rx) else "✖", l] for l, rx in t['todo']]
     if not code.strip():
         return [["ℹ️", "You have not written any code yet. First say the task in your own words, then turn it into SQL."]]
     return [list(f(code)) for _, f in _plan(t['sol'])]
 
 
 def steps_of(t):
-    if t.get('todo'): return [l for l, _ in t['todo']]
+    if t.get('checks'): return [l for l, _ in t['checks']]
     return [l for l, _ in _plan(t['sol'])]
 
 
 def check(t, code):
+    if t.get('boss'):
+        return _boss_check(t, code)
     r = _check(t, code)
     r['steps'] = explain(t, code)
     return r

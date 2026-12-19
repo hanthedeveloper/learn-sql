@@ -23,3 +23,10 @@
 - Level 4 (transactions, JSON, recursive CTEs)
 - Show views/indexes/triggers in the diagram
 - Optional Turkish translation of the UI
+
+## v3 (FINAL DEMO rewrite)
+- FINAL DEMO checklist is now STATE-BASED (`levels/checks.py`): it looks at the database the player's code built, not at the text of the code.
+  Extra tables / columns / rows are allowed; Turkish letters and case are ignored in data (Barış = Baris).
+- A later command that breaks something (e.g. DROP TABLE) turns the item red again and a warning names the command that broke it.
+- DROP TABLE in the demo really happens even if another table points to it (with a warning). Broken commands are skipped and listed under the editor (`warns`).
+- `lenient_exec` / `replay` moved from app.py to engine.py. `todo`/`cmp`/`err` of the bosses replaced by `checks` + `trace`.
