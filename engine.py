@@ -294,8 +294,9 @@ def _check(t, code):
         for q in t.get('cmp', []):
             try: a = run(u, q)
             except Exception as e: msgs.append("Expected object/column not found: %s" % e); continue
-            if not _same(a, run(s, q), True):
-                msgs += _diff(a, run(s, q), True, _label(q)) or ["Difference found: " + _label(q)]
+            b = run(s, q)                                   # run ONCE: a query that inserts rows must not be run twice
+            if not _same(a, b, True):
+                msgs += _diff(a, b, True, _label(q)) or ["Difference found: " + _label(q)]
         for q in t.get('err', []):
             try:
                 run(u, q); msgs.append("The database should have REJECTED this, but accepted it (missing rule?) -> " + q[:70])
