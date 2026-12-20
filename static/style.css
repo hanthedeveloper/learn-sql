@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 
 .tbl .k{color:var(--ac);width:22px;font-size:16px}.tbl .k.f{color:var(--bl)}
 .tbl .ft{font-size:16px;color:var(--mut);padding:2px 6px 4px;border-top:2px solid var(--pn2)}
 .lvtabs{display:flex;gap:6px;margin:12px 0 4px}
-.lvtabs button{flex:1;font-family:'Press Start 2P';font-size:9px;padding:8px 0;border:0;cursor:pointer;background:var(--pn2);color:var(--fg)}
+.lvtabs button{flex:1;font-family:'Press Start 2P';font-size:8px;padding:8px 0;border:0;cursor:pointer;background:var(--pn2);color:var(--fg)}
 .lvtabs button.on{background:var(--ac);color:#000}.lvtabs button.d{color:var(--ok)}.lvtabs button.on.d{color:#064}
 .lvname{font-family:'Press Start 2P';font-size:8px;color:var(--bl);margin:8px 0;line-height:1.6}
 .tk{display:block;width:100%;text-align:left;border:0;background:none;color:var(--fg);padding:5px 4px;cursor:pointer;font:inherit;font-size:20px}
@@ -37,3 +37,7 @@ canvas{width:56px;height:56px;image-rendering:pixelated}.bob{animation:bob 1s st
 .dg{overflow-x:auto;border-top:2px solid var(--pn2)}.dg table{margin:0;width:100%;background:none}
 .dg th,.dg td{border:0;border-bottom:1px solid #ffffff14;padding:1px 8px 1px 6px;font-size:17px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .dg th{color:var(--bl);font-size:15px}.dg td.nl{color:#7d6fa8;font-style:italic}
+
+.ov{position:fixed;inset:0;background:#000b;z-index:20;display:flex;align-items:center;justify-content:center}
+.ovb{padding:28px 40px;text-align:center;max-width:90vw}.ovb>*{margin:10px auto;display:block}
+.pf.mast{font-size:26px;color:var(--ac);line-height:1.4;text-shadow:4px 4px #000}

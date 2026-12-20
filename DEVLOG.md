@@ -30,3 +30,13 @@
 - A later command that breaks something (e.g. DROP TABLE) turns the item red again and a warning names the command that broke it.
 - DROP TABLE in the demo really happens even if another table points to it (with a warning). Broken commands are skipped and listed under the editor (`warns`).
 - `lenient_exec` / `replay` moved from app.py to engine.py. `todo`/`cmp`/`err` of the bosses replaced by `checks` + `trace`.
+
+
+## v4 (4 levels)
+- Level 2 rebuilt: BUILD / FILL / EDIT are one task each (several tables at once), then 14 query tasks (NULL, DISTINCT/IN, TOP, aggregates, 3-table JOIN, subqueries, UNION, text functions).
+- Level 3 (advanced) now: BUILD + SEED in one task each, plus running total / LAG, conditional counting, EXISTS.
+- NEW level 4 "Pixel Market" (real-life SQL) with FINAL DEMO "Corner Cafe" (`checks.py`: trace4 / CHECKS4).
+- Progress: `_v` marker in progress.json. Old saves keep level 1 only; level 1 task ids never change.
+- Engine: multi-command tasks are explained command by command; a broken CREATE TABLE is still drawn with its valid parts; BEGIN / COMMIT supported (`must=[(regex, message)]` on a task);
+  /api/check saves the code first and never crashes the game.
+- Front-end: one colour per FK arrow, hero accessories, SQL MASTER screen.

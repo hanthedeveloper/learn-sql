@@ -318,3 +318,105 @@ CHECKS3 = [
     ("UPSERT (ON CONFLICT) x3", upsert3),
     ("CREATE VIEW with RANK() OVER", view3),
 ]
+
+
+# ====================== LEVEL 4: Corner Cafe ======================
+def trace4(c, m, st):
+    if tab(c, 'tbl_Menu') is None:
+        m.pop('latte20', None); m.pop('muffin10', None)
+    for r in rows(c, 'tbl_Menu') or []:
+        if r.get('item_id') == 1 and r.get('stock') == 20: m['latte20'] = True
+        if r.get('item_id') == 2 and r.get('stock') == 10: m['muffin10'] = True
+    if tab(c, 'tbl_Sales') is None:
+        m.pop('begin', None); m.pop('commit', None)
+    elif re.match(r'\s*BEGIN\b', st, re.I): m['begin'] = True
+    elif re.match(r'\s*COMMIT\b', st, re.I): m['commit'] = True
+
+
+def rules4(c, m):
+    if info(c, 'tbl_Menu') is None or info(c, 'tbl_Sales') is None: return ('✖', 'create both tables first')
+    mi, si = info(c, 'tbl_Menu'), info(c, 'tbl_Sales')
+    if not all(k in mi for k in ('item_name', 'price', 'stock')) or not all(k in si for k in ('item_id', 'qty', 'sold_on')):
+        return ('✖', 'the tables need their columns first')
+    bad = []
+    if not rejects(c, ["INSERT INTO tbl_Menu (Item_Name, Price) VALUES ('uq', 1)", "INSERT INTO tbl_Menu (Item_Name, Price) VALUES ('uq', 1)"], 'UNIQUE'): bad.append('Item_Name must be UNIQUE')
+    if not rejects(c, ["INSERT INTO tbl_Menu (Item_Name, Price) VALUES ('px', 0)"], 'CHECK'): bad.append('Price must be > 0')
+    if not rejects(c, ["INSERT INTO tbl_Menu (Item_Name, Price, Stock) VALUES ('sx', 1, -1)"], 'CHECK'): bad.append('Stock must be >= 0')
+    if not rejects(c, ["INSERT INTO tbl_Menu (Item_ID, Item_Name, Price) VALUES (9001, 'qx', 1)",
+                       "INSERT INTO tbl_Sales (Item_ID, Qty, Sold_On) VALUES (9001, 0, '2026-01-01')"], 'CHECK'): bad.append('Qty must be > 0')
+    return ('✔', '') if not bad else ('⚠', '; '.join(bad))
+
+
+def menu4(c, m):
+    rs = rows(c, 'tbl_Menu')
+    if rs is None: return ('✖', 'tbl_Menu does not exist')
+    items = [('Latte', dict(item_id=1, item_name='Latte', price=4.5, stock=(20, 16))), ('Muffin', dict(item_id=2, item_name='Muffin', price=3, stock=(10, 8))),
+             ('Tea', dict(item_id=3, item_name='Tea', price=2.5, stock=30))]
+    miss = [n for n, w in items if not has(rs, **w)]
+    return ('✔', '') if not miss else _missing(miss, 3)
+
+
+def sales4(c, m):
+    rs = rows(c, 'tbl_Sales')
+    if rs is None: return ('✖', 'tbl_Sales does not exist')
+    items = [('sale 1', dict(sale_id=1, item_id=1, qty=3, sold_on='2026-05-01')), ('sale 2', dict(sale_id=2, item_id=2, qty=2, sold_on='2026-05-01')),
+             ('sale 3', dict(sale_id=3, item_id=1, qty=1, sold_on='2026-05-02'))]
+    miss = [n for n, w in items if not has(rs, **w)]
+    return ('✔', '') if not miss else _missing(miss, 3)
+
+
+def stock4(c, m):
+    rs = rows(c, 'tbl_Menu')
+    if rs is None: return ('✖', 'tbl_Menu does not exist')
+    miss = []
+    if not (has(rs, item_id=1, stock=16) and m.get('latte20')): miss.append('Latte stock 20 - 3 - 1 = 16')
+    if not (has(rs, item_id=2, stock=8) and m.get('muffin10')): miss.append('Muffin stock 10 - 2 = 8')
+    return ('✔', '') if not miss else _missing(miss, 2)
+
+
+def trans4(c, m):
+    if tab(c, 'tbl_Sales') is None: return ('✖', 'tbl_Sales does not exist')
+    if not m.get('begin'): return ('✖', 'no BEGIN TRANSACTION yet')
+    if not m.get('commit'): return ('⚠', 'the transaction was started but never COMMITted')
+    return ('✔', '') if rows(c, 'tbl_Sales') else ('⚠', 'the sales are not there')
+
+
+def view4(c, m):
+    r = c.execute("SELECT sql FROM sqlite_master WHERE type='view' AND lower(name)='vw_dailyrevenue'").fetchone()
+    if not r: return ('✖', 'vw_DailyRevenue does not exist')
+    try:
+        data = [(str(d[0]), round(float(d[1]), 2)) for d in c.execute('SELECT Sold_On, Revenue FROM vw_DailyRevenue')]
+    except Exception:
+        return ('⚠', 'the view needs the columns Sold_On and Revenue (and the tables behind it)')
+    miss = [x for x in (('2026-05-01', 19.5), ('2026-05-02', 4.5)) if x not in data]
+    return ('✔', '') if not miss else ('⚠', 'Revenue = SUM(Qty * Price) per day should be 19.5 for 2026-05-01 and 4.5 for 2026-05-02')
+
+
+def index4(c, m):
+    r = c.execute("SELECT name FROM sqlite_master WHERE type='index' AND lower(name)='idx_sales_item' AND lower(tbl_name)='tbl_sales'").fetchone()
+    if not r: return ('✖', 'idx_Sales_Item does not exist on tbl_Sales')
+    return ('✔', '') if 'item_id' in [x[2].lower() for x in c.execute(f'PRAGMA index_info("{r[0]}")')] else ('⚠', 'the index should be on Item_ID')
+
+
+def soft4(c, m):
+    i, rs = info(c, 'tbl_Menu'), rows(c, 'tbl_Menu')
+    if i is None: return ('✖', 'tbl_Menu does not exist')
+    if 'is_active' not in i: return ('✖', 'tbl_Menu has no Is_Active column yet')
+    if str(i['is_active']['dflt']).strip("() '") != '1' or not i['is_active']['nn']: return ('⚠', 'Is_Active should be NOT NULL DEFAULT 1')
+    if not has(rs, item_id=3, is_active=0): return ('⚠', 'Tea (Item_ID 3) should be switched off: Is_Active = 0, not deleted')
+    return ('✔', '') if has(rs, item_id=1, is_active=1) and has(rs, item_id=2, is_active=1) else ('⚠', 'Latte and Muffin must stay active')
+
+
+CHECKS4 = [
+    ("CREATE both tables", all_of(
+        table_ok('tbl_Menu', ['Item_ID', 'Item_Name', 'Price', 'Stock'], pk='Item_ID', nn=['Item_Name', 'Price', 'Stock']),
+        table_ok('tbl_Sales', ['Sale_ID', 'Item_ID', 'Qty', 'Sold_On'], pk='Sale_ID', nn=['Item_ID', 'Qty', 'Sold_On'], fks=[('Item_ID', 'tbl_Menu')]))),
+    ("RULES: UNIQUE name, CHECK price / stock / qty", rules4),
+    ("INSERT the menu", menu4),
+    ("INSERT the sales", sales4),
+    ("UPDATE the stock after the sales", stock4),
+    ("Sales inside a transaction (BEGIN ... COMMIT)", trans4),
+    ("CREATE VIEW vw_DailyRevenue", view4),
+    ("CREATE INDEX idx_Sales_Item", index4),
+    ("SOFT DELETE Tea (Is_Active = 0)", soft4),
+]

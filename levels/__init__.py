@@ -1,9 +1,10 @@
 from .level1 import LEVEL as L1
 from .level2 import LEVEL as L2
 from .level3 import LEVEL as L3
+from .level4 import LEVEL as L4
 from .bosses import BOSSES
 
-LEVELS = [L1, L2, L3]
+LEVELS = [L1, L2, L3, L4]
 for _l, _b in zip(LEVELS, BOSSES):
     _l['tasks'].append(_b)      # the FINAL DEMO is always the last task of a level
 TASKS = {}

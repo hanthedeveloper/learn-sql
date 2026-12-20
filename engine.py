@@ -34,6 +34,8 @@ def translate(s):
     s = re.sub(r'\bint\s+IDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)', 'INTEGER', s, flags=re.I)
     s = re.sub(r'\bIDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)', '', s, flags=re.I)
     s = re.sub(r'\bint(eger)?\s+PRIMARY\s+KEY', 'INTEGER PRIMARY KEY', s, flags=re.I)
+    s = re.sub(r'(?i)\bBEGIN\s+TRAN\b', 'BEGIN TRANSACTION', s)
+    s = re.sub(r'(?i)\b(COMMIT|ROLLBACK)\s+TRAN(SACTION)?\b', r'\1', s)
     s = re.sub(r"\+\s*'", "|| '", s)
     s = re.sub(r"'\s*\+", "' ||", s)
     return s
@@ -149,9 +151,37 @@ def lenient_exec(c, st):
     if fixed != st:
         try:
             c.execute(fixed)
+            return [err]
         except Exception:
             pass
+    m = re.match(r'(?is)\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\[\]\w.]+)\s*\((.*)$', st)
+    if m:                                                # a broken CREATE TABLE: still draw the table with every part that is valid
+        body = m.group(2).rstrip().rstrip(';').rstrip()
+        while body.count(')') > body.count('(') and body.endswith(')'):
+            body = body[:-1]                              # one ')' too many closes the table: drop it
+        if _salvage_table(c, m.group(1), body):
+            return [err + "  (the parts that were valid are drawn anyway)"]
     return [err]
+
+
+def _salvage_table(c, name, body):
+    items = [x.strip() for x in _top_split(body) if x.strip()]
+    con = lambda x: re.match(r'(?i)(CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK)\b', x)
+    ok = []
+    for x in [i for i in items if not con(i)] + [i for i in items if con(i)]:   # columns first, rules after
+        try:
+            c.execute('CREATE TABLE "__salvage__" (' + ', '.join(ok + [x]) + ')')
+            c.execute('DROP TABLE "__salvage__"')
+            ok.append(x)
+        except Exception:
+            c.execute('DROP TABLE IF EXISTS "__salvage__"')
+    if not ok:
+        return False
+    try:
+        c.execute(f'CREATE TABLE {name} (' + ', '.join(ok) + ')')
+        return True
+    except Exception:
+        return False
 
 
 def replay(code, c=None, on_step=None):
@@ -302,6 +332,9 @@ def _check(t, code):
                 run(u, q); msgs.append("The database should have REJECTED this, but accepted it (missing rule?) -> " + q[:70])
             except Exception:
                 pass
+    for rx, why in t.get('must', []):
+        if not re.search(rx, code, re.I | re.S):
+            msgs.append(why)
     out.update(ok=not msgs, msgs=msgs or ["Correct ✔"])
     return out
 
@@ -310,7 +343,9 @@ def _check(t, code):
 D = {"CREATE TABLE": "creates a new table", "ALTER TABLE": "changes an EXISTING table (does not create a new one)",
      "DROP TABLE": "deletes a table", "CREATE VIEW": "stores a query as a virtual table", "CREATE INDEX": "builds an index",
      "CREATE TRIGGER": "stores code that fires automatically on INSERT/UPDATE/DELETE", "INSERT INTO": "adds new rows",
-     "UPDATE": "changes existing rows", "DELETE FROM": "deletes rows", "SELECT": "reads data"}
+     "UPDATE": "changes existing rows", "DELETE FROM": "deletes rows", "SELECT": "reads data",
+     "BEGIN": "starts a transaction (everything after it can still be undone)", "COMMIT": "saves the whole transaction for good",
+     "ROLLBACK": "undoes the whole transaction"}
 FLAGS = [("NOT NULL", r'NOT\s+NULL'), ("UNIQUE", r'UNIQUE'), ("DEFAULT", r'DEFAULT'), ("CHECK", r'CHECK')]
 CL = [("DISTINCT", r'\bDISTINCT\b', "removes duplicates"), ("TOP n", r'\bTOP\s+\d+|\bLIMIT\b', "first n rows"), ("FROM", r'\bFROM\b', "which table"),
       ("JOIN", r'\bJOIN\b', "combines tables"), ("ON", r'\bON\b', "join condition / target"), ("SET", r'\bSET\b', "which column gets which value"),
@@ -359,6 +394,8 @@ def _plan(sol):
     sts = [x.strip() for x in re.sub(r'--[^\n]*', '', sol).split(';') if x.strip()]
     st, full = sts[0], re.sub(r'--[^\n]*', '', sol)
     sv = _verb(st)
+    if sv is None:
+        return [("Command", lambda c: ("ℹ️", "This command is not analysed, but it still runs."))]
 
     def v0(c):
         ss = stmts(c); u = _verb(ss[0]) if ss else None
@@ -388,20 +425,53 @@ def _plan(sol):
     return it
 
 
+def _clean(sql):
+    return re.sub(r'--[^\n]*', '', re.sub(r'/\*.*?\*/', '', sql, flags=re.S))
+
+
+_TGT = re.compile(r'(?is)^\s*(?:CREATE\s+(?:UNIQUE\s+)?(?:TEMP\s+|TEMPORARY\s+)?(?:TABLE|VIEW|INDEX|TRIGGER)|ALTER\s+TABLE|DROP\s+TABLE|INSERT\s+INTO|UPDATE|DELETE\s+FROM)'
+                  r'\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?\[?(?:dbo\]?\.\[?)?(\w+)')
+
+
+def _target(st):
+    m = _TGT.match(st)
+    return (_verb(st), m.group(1).lower() if m else None)
+
+
 def explain(t, code):
+    """Command by command: every command of the reference solution is looked up in the player's code
+    (same verb + same table / view name) and analysed on its own."""
     if not code.strip():
         return [["ℹ️", "You have not written any code yet. First say the task in your own words, then turn it into SQL."]]
-    return [list(f(code)) for _, f in _plan(t['sol'])]
+    sol, usr = split_statements(_clean(t['sol'])), split_statements(_clean(code))
+    ut, used, out = [_target(s) for s in usr], set(), []
+    for i, ss in enumerate(sol, 1):
+        tg = _target(ss)
+        j = next((k for k, x in enumerate(ut) if k not in used and x == tg), None)
+        if j is None:
+            j = next((k for k, x in enumerate(ut) if k not in used and x[0] == tg[0]), None)
+        if len(sol) > 1:
+            nm = _TGT.match(ss)
+            out.append(["▸", f"Command {i}: {tg[0] or 'statement'}" + (f" {nm.group(1)}" if nm else "")])
+        if j is None:
+            out.append(["✖", f"Your code has no {tg[0] or 'matching'} command for this part."])
+            continue
+        used.add(j)
+        out += [list(f(usr[j])) for _, f in _plan(ss)]
+    return out
 
 
 def steps_of(t):
     if t.get('checks'): return [l for l, _ in t['checks']]
-    return [l for l, _ in _plan(t['sol'])]
+    return [l for ss in split_statements(_clean(t['sol'])) for l, _ in _plan(ss)]
 
 
 def check(t, code):
     if t.get('boss'):
         return _boss_check(t, code)
     r = _check(t, code)
-    r['steps'] = explain(t, code)
+    try:
+        r['steps'] = explain(t, code)
+    except Exception:
+        r['steps'] = []
     return r

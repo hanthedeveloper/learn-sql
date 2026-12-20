@@ -10,11 +10,19 @@ app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_pat
 SANDBOX = {}                                         # level index -> in-memory db
 
 
+PROG_VERSION = 2   # v2 = levels 2-3 were rebuilt and level 4 was added. Level 1 progress is NEVER touched.
+
+
 def progress():
     try:
-        return json.load(open(PROG, encoding="utf-8"))
+        p = json.load(open(PROG, encoding="utf-8"))
     except Exception:
-        return {}
+        return {"_v": PROG_VERSION}
+    if p.get("_v") != PROG_VERSION:                      # old save: keep level 1 only (its task ids did not change)
+        p = {k: v for k, v in p.items() if k.startswith("1.")}
+        p["_v"] = PROG_VERSION
+        save(p)
+    return p
 
 
 def save(p):
@@ -70,8 +78,14 @@ def api_progress():
 @app.post("/api/check")
 def api_check():
     d = request.json
-    r, p = check(TASKS[d["id"]], d["code"]), progress()
-    p[d["id"]] = dict(code=d["code"], done=bool(r["ok"] or p.get(d["id"], {}).get("done")))
+    p = progress()
+    p[d["id"]] = dict(code=d["code"], done=bool(p.get(d["id"], {}).get("done")))
+    save(p)                                              # the code is saved FIRST, so the right panel always draws it
+    try:
+        r = check(TASKS[d["id"]], d["code"])
+    except Exception as e:                               # a checker bug must never freeze the game
+        return jsonify(ok=False, msgs=["Could not check this code (" + str(e)[:120] + "). What you wrote is still drawn on the right."], steps=[])
+    p[d["id"]]["done"] = bool(r["ok"] or p[d["id"]]["done"])
     save(p)
     return jsonify(r)
 
@@ -102,7 +116,7 @@ def api_free():
 
 @app.post("/api/reset")
 def api_reset():
-    save({})
+    save({"_v": PROG_VERSION})
     return jsonify(ok=True)
 
 

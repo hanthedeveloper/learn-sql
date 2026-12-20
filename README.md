@@ -4,11 +4,13 @@ A pixel-art game that teaches you SQL by making you **build a real database, one
 You type SQL, the game runs it, tells you *why* it is wrong (or right), and draws your database live on the right side of the screen.
 
 ## Features
-- **3 levels, 3 different stories** (37 tasks)
+- **4 levels, 4 different stories** (56 tasks)
 - **Live database diagram**: tables appear when you `CREATE` them, columns appear when you `ALTER` them, foreign keys are drawn as arrows. The layout is fixed (not draggable).
 - **Rows are drawn too**: INSERT adds rows to the diagram, UPDATE changes them, DELETE removes them
 - **Live preview**: press `Ctrl+Enter` any time, even on an unfinished task, and the right panel shows what your code built so far (you can also INSERT random rows to experiment)
-- **A FINAL DEMO at the end of every level** with its own empty database that summarises the level
+- **A FINAL DEMO at the end of every level** with its own empty database; its checklist looks at the database you built (extra tables / columns / rows are fine, a DROP turns items red again)
+- **Your hero grows**: glasses after level 1, a book after level 2, a cape after level 3 and a wizard hat after level 4, then the **SQL MASTER** screen
+- **Every foreign key arrow has its own colour**
 - **"What does my code do?"** breakdown after every run, plus hints and solutions
 - **Sandbox** with a finished copy of each level's database
 - Progress is saved locally; confetti when you finish **every** task 🎉
@@ -18,10 +20,11 @@ You type SQL, the game runs it, tells you *why* it is wrong (or right), and draw
 | # | Story | What you learn |
 |---|-------|----------------|
 | 1 | **Atlas Payroll** - a mini payroll system | The classic commands: CREATE, ALTER, DROP, INSERT, UPDATE, DELETE, SELECT, JOIN, GROUP BY, VIEW |
-| 2 | **Atlas High** - students, courses and grades | The fundamentals behind "I know SQL": constraints (UNIQUE, CHECK, DEFAULT), foreign keys, filters, HAVING, LEFT JOIN, CASE |
-| 3 | **Neon Noodles** - a ramen delivery startup | Tools that make you fast: upsert, CTE, window functions, views, indexes, triggers |
+| 2 | **Atlas High** - students, courses and grades | Everything behind "I know SQL": constraints, filters, NULL, aggregates, all JOINs, subqueries, UNION, CASE, text functions |
+| 3 | **Neon Noodles** - a ramen delivery startup | ADVANCED: upsert, CTE, window functions, conditional counting, EXISTS, views, indexes, triggers |
+| 4 | **Pixel Market** - your first real job | Real-life SQL: 4-table shop schema, soft delete, monthly reports, top-N per group, data cleaning, transactions, pagination, recursive CTE, JSON |
 
-Each level ends with a mini-game (**FINAL DEMO**: Pet Shop, Rooftop Library, Arcade Leaderboard) on a fresh, empty database. Every level starts from an empty database, so you always build the tables yourself first.
+Each level ends with a mini-game (**FINAL DEMO**: Pet Shop, Rooftop Library, Arcade Leaderboard, Corner Cafe) on a fresh, empty database. Every level starts from an empty database, so you always build the tables yourself first.
 
 ## Quick start
 ```bash

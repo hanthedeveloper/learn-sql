@@ -1,7 +1,7 @@
 """One FINAL DEMO per level. Each demo has its OWN empty database (the right panel is cleared first)
 and summarises the level. Players can press Ctrl+Enter at any time to see their progress drawn."""
 from .base import T
-from .checks import CHECKS1, CHECKS2, CHECKS3, trace1, trace2, trace3
+from .checks import CHECKS1, CHECKS2, CHECKS3, CHECKS4, trace1, trace2, trace3, trace4
 
 B1 = T("1.B", "FINAL DEMO: Pet Shop",
        "🎮 Mini game. The right panel is cleared: this demo has its own EMPTY database.\n"
@@ -64,4 +64,27 @@ B3 = T("3.B", "FINAL DEMO: Arcade Leaderboard",
        checks=CHECKS3, trace=trace3)
 
 
-BOSSES = [B1, B2, B3]
+B4 = T("4.B", "FINAL DEMO: Corner Cafe",
+       "🎮 Last mini game, new empty database (the right panel is cleared). Your first real feature for a small cafe. Press Ctrl+Enter whenever you want to see progress.\n"
+       "1) tbl_Menu: Item_ID (PK), Item_Name (text, NOT NULL, UNIQUE), Price (REAL, NOT NULL, > 0), Stock (whole number, NOT NULL, DEFAULT 0, >= 0)\n"
+       "2) tbl_Sales: Sale_ID (PK), Item_ID (NOT NULL, FOREIGN KEY to tbl_Menu), Qty (whole number, NOT NULL, > 0), Sold_On (text, NOT NULL)\n"
+       "3) INSERT the menu (Item_ID, Item_Name, Price, Stock): 1 Latte 4.5 20 | 2 Muffin 3 10 | 3 Tea 2.5 30\n"
+       "4) ONE TRANSACTION (BEGIN TRANSACTION ... COMMIT) that records the sales (Sale_ID, Item_ID, Qty, Sold_On): 1 1 3 2026-05-01 | 2 2 2 2026-05-01 | 3 1 1 2026-05-02 "
+       "and lowers the stock: Latte by 4, Muffin by 2\n"
+       "5) VIEW vw_DailyRevenue: Sold_On and Revenue = SUM(Qty * Price) per day (join the two tables)\n"
+       "6) INDEX idx_Sales_Item on tbl_Sales(Item_ID)\n"
+       "7) Tea is discontinued: ALTER TABLE tbl_Menu ADD Is_Active (whole number, NOT NULL, DEFAULT 1), then set Is_Active = 0 for Tea. Never DELETE it.",
+       "CREATE TABLE tbl_Menu (Item_ID INTEGER PRIMARY KEY, Item_Name TEXT NOT NULL UNIQUE, Price REAL NOT NULL CHECK (Price>0), Stock INTEGER NOT NULL DEFAULT 0 CHECK (Stock>=0));\n"
+       "CREATE TABLE tbl_Sales (Sale_ID INTEGER PRIMARY KEY, Item_ID INTEGER NOT NULL, Qty INTEGER NOT NULL CHECK (Qty>0), Sold_On TEXT NOT NULL, FOREIGN KEY (Item_ID) REFERENCES tbl_Menu(Item_ID));\n"
+       "INSERT INTO tbl_Menu (Item_ID,Item_Name,Price,Stock) VALUES (1,'Latte',4.5,20),(2,'Muffin',3,10),(3,'Tea',2.5,30);\n"
+       "BEGIN TRANSACTION;\n"
+       "INSERT INTO tbl_Sales (Sale_ID,Item_ID,Qty,Sold_On) VALUES (1,1,3,'2026-05-01'),(2,2,2,'2026-05-01'),(3,1,1,'2026-05-02');\n"
+       "UPDATE tbl_Menu SET Stock=Stock-4 WHERE Item_ID=1;\nUPDATE tbl_Menu SET Stock=Stock-2 WHERE Item_ID=2;\nCOMMIT;\n"
+       "CREATE VIEW vw_DailyRevenue AS SELECT S.Sold_On, SUM(S.Qty*M.Price) AS Revenue FROM tbl_Sales S JOIN tbl_Menu M ON M.Item_ID=S.Item_ID GROUP BY S.Sold_On;\n"
+       "CREATE INDEX idx_Sales_Item ON tbl_Sales(Item_ID);\n"
+       "ALTER TABLE tbl_Menu ADD Is_Active INTEGER NOT NULL DEFAULT 1;\nUPDATE tbl_Menu SET Is_Active=0 WHERE Item_ID=3;",
+       'change', "Tables, menu, then the transaction. Put BEGIN TRANSACTION before the sales and COMMIT after the stock updates.", boss=True,
+       checks=CHECKS4, trace=trace4)
+
+
+BOSSES = [B1, B2, B3, B4]
