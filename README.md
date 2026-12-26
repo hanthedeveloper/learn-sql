@@ -17,6 +17,8 @@ You type SQL, the game runs it, tells you *why* it is wrong (or right), and draw
 - Runs on SQLite in memory: nothing to install except Python. T-SQL habits (`IDENTITY`, `nvarchar`, `TOP`, `+`) are translated for you.
 
 ## Levels
+**Ranks S, SS, SSS** follow levels 1-4 (keys with `CONSTRAINT`, foreign keys with `ALTER TABLE`; needs SQLite 3.39+).
+
 | # | Story | What you learn |
 |---|-------|----------------|
 | 1 | **Atlas Payroll** - a mini payroll system | The classic commands: CREATE, ALTER, DROP, INSERT, UPDATE, DELETE, SELECT, JOIN, GROUP BY, VIEW |

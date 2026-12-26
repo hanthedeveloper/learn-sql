@@ -66,7 +66,7 @@ def index():
 @app.get("/api/levels")
 def api_levels():
     keys = ("id", "title", "story", "h", "kind", "boss")
-    return jsonify([dict(name=l["name"], tag=l["tag"], story=l["story"], note=l["note"],
+    return jsonify([dict(name=l["name"], tag=l["tag"], story=l["story"], short=l.get("short"), note=l["note"],
                          tasks=[{k: t.get(k) for k in keys} for t in l["tasks"]]) for l in LEVELS])
 
 

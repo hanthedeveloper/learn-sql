@@ -50,7 +50,7 @@ function side() {
   hd.append(cv, inf);
   const bar = mk('div', '', 'bar'), f = mk('div', '', 'fill'); bar.append(f); setTimeout(() => f.style.width = (n / a.length * 100) + '%', 50);
   const tabs = mk('div', '', 'lvtabs');
-  L.forEach((l, i) => { const b = mk('button', 'L' + (i + 1) + (lvDone(i) ? ' ★' : ''), (i == lv ? 'on ' : '') + (lvDone(i) ? 'd' : '')); b.title = l.name; b.onclick = () => openLevel(i); tabs.append(b) });
+  L.forEach((l, i) => { const b = mk('button', (l.short || 'L' + (i + 1)) + (lvDone(i) ? ' ★' : ''), (i == lv ? 'on ' : '') + (lvDone(i) ? 'd' : '')); b.title = l.name; b.onclick = () => openLevel(i); tabs.append(b) });
   s.append(hd, bar, tabs);
   if (n == a.length) { const mb = mk('button', '🏆 SQL MASTER', 'b s'); mb.onclick = master; s.append(mb) }
   s.append(mk('div', L[lv].name.toUpperCase() + ' – ' + L[lv].tag, 'lvname'));
@@ -134,7 +134,7 @@ function show(id) {
     if (r.ok) {
       const next = L[li].tasks.find(t => !done(t.id)) || L.flatMap(l => l.tasks).find(t => !done(t.id));
       if (next) { const nb = mk('button', 'NEXT TASK ▶', 'b g'); nb.onclick = () => show(next.id); bx.append(nb) }
-      if (!wasLv && lvDone(li)) bx.append(mk('div', '🏁 LEVEL ' + (li + 1) + ' CLEARED: ' + l.name + '  — NEW ITEM: ' + GIFTS[Math.min(li, GIFTS.length - 1)], 'pf warn'));
+      if (!wasLv && lvDone(li)) bx.append(mk('div', '🏁 LEVEL ' + (li + 1) + ' CLEARED: ' + l.name + (li < GIFTS.length ? '  — NEW ITEM: ' + GIFTS[li] : ''), 'pf warn'));
       const allNow = all().every(t => done(t.id));
       if ((CONFETTI_SCOPE == 'game' && allNow && !wasAll) || (CONFETTI_SCOPE == 'level' && !wasLv && lvDone(li))) { bx.append(mk('div', '🏆 YOU FINISHED SQL QUEST!', 'pf ok')); master() }
     }

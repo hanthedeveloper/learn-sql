@@ -3,6 +3,8 @@ the reference solution and explains what the player's code does."""
 import re, sqlite3
 from collections import Counter
 from datetime import datetime
+import tsql
+from tsql import split_statements
 
 
 # ---------- T-SQL friendliness layer (the course PDF uses SQL Server syntax) ----------
@@ -16,6 +18,7 @@ def _pdate(x):
 
 def _register(c):
     f = c.create_function
+    tsql.register(f)
     f("CONCAT", -1, lambda *a: "".join("" if x is None else str(x) for x in a))
     f("GETDATE", 0, lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     for n in ("year", "month", "day"):
@@ -28,7 +31,7 @@ def _register(c):
 def translate(s):
     s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
     s = re.sub(r'--[^\n]*', '', s)
-    s = re.sub(r'(?im)^\s*GO\s*$', '', s)
+    s = re.sub(r'(?im)^\s*GO\s*$', ';', s)
     s = re.sub(r'\[?\bdbo\]?\.', '', s, flags=re.I)
     s = re.sub(r'\b(NON)?CLUSTERED\b', '', s, flags=re.I)
     s = re.sub(r'\bint\s+IDENTITY\s*\(\s*\d+\s*,\s*\d+\s*\)', 'INTEGER', s, flags=re.I)
@@ -41,21 +44,6 @@ def translate(s):
     return s
 
 
-def split_statements(sql):
-    out, buf = [], ''
-    for p in sql.split(';'):
-        buf = buf + ';' + p if buf else p
-        # a trigger body contains ';' – keep gluing until the closing END
-        if re.match(r'(?is)\s*CREATE\s+(TEMP\s+)?TRIGGER\b', buf) and not re.search(r'(?is)\bEND\s*$', buf.strip()):
-            continue
-        if buf.strip():
-            out.append(buf.strip())
-        buf = ''
-    if buf.strip():
-        out.append(buf.strip())
-    return out
-
-
 def stmts(sql):
     out = []
     for st in split_statements(translate(sql)):
@@ -64,7 +52,7 @@ def stmts(sql):
         m = re.search(r'\bTOP\s+(\d+)\s+', st, re.I)
         if m and re.match(r'(?i)SELECT', st):
             st = st[:m.start()] + st[m.end():] + " LIMIT " + m.group(1)
-        m = re.match(r'(?is)ALTER\s+TABLE\s+(\S+)\s+ADD\s+(?:COLUMN\s+)?(.*)$', st)
+        m = re.match(r'(?is)ALTER\s+TABLE\s+(\S+)\s+ADD\s+(?!CONSTRAINT\b)(?:COLUMN\s+)?(.*)$', st)
         if m:
             out += [f"ALTER TABLE {m.group(1)} ADD COLUMN {re.sub(r'(?i)^ADD\s+(COLUMN\s+)?', '', p.strip())}"
                     for p in re.split(r',(?![^()]*\))', m.group(2)) if p.strip()]
@@ -76,14 +64,12 @@ def stmts(sql):
 def run(c, sql):
     res = None
     for st in stmts(sql):
-        cur = c.execute(st)
-        if cur.description:
-            res = ([d[0] for d in cur.description], [list(r) for r in cur.fetchall()])
+        res = tsql.execute(c, st) or res
     return res
 
 
 def new_db(prep=""):
-    c = sqlite3.connect(":memory:", check_same_thread=False)
+    c = sqlite3.connect(":memory:", check_same_thread=False, factory=tsql.DB)
     c.isolation_level = None
     c.execute("PRAGMA foreign_keys=ON")
     _register(c)
@@ -124,7 +110,7 @@ def lenient_exec(c, st):
     """Run ONE command and never raise. Everything that works is applied, only the broken part is skipped.
     Returns a list of plain-language problems ([] = no problem)."""
     try:
-        c.execute(st)
+        tsql.execute(c, st)
         return []
     except Exception as e:
         err = friendly(e)
@@ -297,7 +283,7 @@ def _label(q):
 def hints(code):
     """Plain-language help for the most common beginner slips."""
     out, c = [], re.sub(r'--[^\n]*', '', code)
-    m = re.search(r'(?i)\bCREATE\s+(?!TABLE\b|VIEW\b|INDEX\b|UNIQUE\b|TRIGGER\b|TEMP\b|TEMPORARY\b|DATABASE\b)(\w+)', c)
+    m = re.search(r'(?i)\bCREATE\s+(?!TABLE\b|VIEW\b|INDEX\b|UNIQUE\b|TRIGGER\b|TEMP\b|TEMPORARY\b|DATABASE\b|PROC\b|PROCEDURE\b|FUNCTION\b)(\w+)', c)
     if m: out.append(f"Tip: after CREATE you must say WHAT you create. You wrote 'CREATE {m.group(1)}': did you forget the word TABLE? (CREATE TABLE name (...))")
     if re.search(r',\s*\)', c): out.append("Tip: there is a comma right before a closing ). Remove the last comma of the list.")
     if re.search(r'\)\s*\(', c) and re.search(r'(?i)\bVALUES\b', c):
@@ -345,7 +331,8 @@ D = {"CREATE TABLE": "creates a new table", "ALTER TABLE": "changes an EXISTING 
      "CREATE TRIGGER": "stores code that fires automatically on INSERT/UPDATE/DELETE", "INSERT INTO": "adds new rows",
      "UPDATE": "changes existing rows", "DELETE FROM": "deletes rows", "SELECT": "reads data",
      "BEGIN": "starts a transaction (everything after it can still be undone)", "COMMIT": "saves the whole transaction for good",
-     "ROLLBACK": "undoes the whole transaction"}
+     "ROLLBACK": "undoes the whole transaction",
+     "CREATE PROCEDURE": "saves a program that you run with EXEC", "CREATE FUNCTION": "saves a reusable query with parameters", "EXEC": "runs a stored procedure"}
 FLAGS = [("NOT NULL", r'NOT\s+NULL'), ("UNIQUE", r'UNIQUE'), ("DEFAULT", r'DEFAULT'), ("CHECK", r'CHECK')]
 CL = [("DISTINCT", r'\bDISTINCT\b', "removes duplicates"), ("TOP n", r'\bTOP\s+\d+|\bLIMIT\b', "first n rows"), ("FROM", r'\bFROM\b', "which table"),
       ("JOIN", r'\bJOIN\b', "combines tables"), ("ON", r'\bON\b', "join condition / target"), ("SET", r'\bSET\b', "which column gets which value"),
@@ -355,7 +342,9 @@ CL = [("DISTINCT", r'\bDISTINCT\b', "removes duplicates"), ("TOP n", r'\bTOP\s+\
       ("LIKE", r'\bLIKE\b', "pattern match"), ("ON CONFLICT", r'\bON\s+CONFLICT\b', "upsert rule"), ("IN", r'\bIN\s*\(', "list / subquery check"),
       ("BETWEEN", r'\bBETWEEN\b', "range"), ("IS NULL", r'\bIS\s+NULL\b', "empty-value check"), ("AS", r'\bAS\b', "alias"),
       ("COUNT", r'\bCOUNT\s*\(', "counts"), ("SUM", r'\bSUM\s*\(', "adds up"), ("AVG", r'\bAVG\s*\(', "average"),
-      ("MIN", r'\bMIN\s*\(', "smallest"), ("MAX", r'\bMAX\s*\(', "largest")]
+      ("MIN", r'\bMIN\s*\(', "smallest"), ("MAX", r'\bMAX\s*\(', "largest"),
+      ("PIVOT", r'\bPIVOT\b', "row values become columns"), ("UNION", r'\bUNION\b', "stacks two results"), ("EXCEPT", r'\bEXCEPT\b', "A minus B"),
+      ("INTERSECT", r'\bINTERSECT\b', "rows in both"), ("EXISTS", r'\bEXISTS\b', "is there at least one row")]
 
 
 def _has(c, rx): return re.search(rx, c, re.I | re.S)
